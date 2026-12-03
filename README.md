@@ -55,9 +55,15 @@ prebuilt wheels; the launcher does not attempt to compile Qt or Rust.
 
 The fourteen questions cover color, animal, pet's name, three favorite numbers,
 food, dance, song, drink, activity, adjective, verb, and noun. All three number
-fields accept ASCII digits only (0–9), including leading zeros; letters, signs,
-decimal points, and spaces are rejected. All three answers supply the digit bank
-used for password generation. Earlier twelve-answer saves remain readable and
+fields keep ASCII digits only (0–9), including leading zeros; letters, signs,
+decimal points, and spaces are stripped when typing or pasting. All three answers supply the digit bank
+used for password generation. The number answers are never part of the word bank.
+Other answers are normalized to lowercase letters only, removing whitespace,
+digits, and punctuation. Existing saved answers are normalized automatically
+and saved encrypted on load. Uppercase chooses a random nonempty subset of
+words and independently uses initial capitalization or ALLCAPS for each. With
+Uppercase off, all words stay lowercase. Digits and Symbols add random amounts
+of prefixes/suffixes only when their respective option is selected. Earlier twelve-answer saves remain readable and
 use their original numeric favorite. To enter the two new numbers on an existing
 installation, use Clear Data and complete Set Up again. Whole answers are retained, so generated passwords
 can exceed the requested minimum length. Length alone does not determine the

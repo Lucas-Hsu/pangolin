@@ -15,8 +15,8 @@ if QT_AVAILABLE:
     from pangolin.questions import NUMBER_FIELD_INDICES, QUESTIONS
     from pangolin.storage import WordBankStore
 
-ANSWERS = ['violet', 'pangolin', 'Mochi', '67', '007', '2026', 'noodles', 'waltz',
-           'Moon River', 'tea', 'painting', 'curious', 'explore', 'moon']
+ANSWERS = ['violet', 'pangolin', 'mochi', '67', '007', '2026', 'noodles', 'waltz',
+           'moonriver', 'tea', 'painting', 'curious', 'explore', 'moon']
 
 
 @unittest.skipUnless(QT_AVAILABLE, 'Install the project dependencies to test Qt')
@@ -114,6 +114,28 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(len(spy), 3)
         self.assertEqual(self.app.clipboard().text(), password)
 
+    def test_existing_answers_are_cleaned_without_losing_number_slots(self):
+        raw = ANSWERS.copy()
+        raw[0] = ' ReD 9! '
+        raw[2] = 'MoChI!'
+        raw[3:6] = [' 6x7 ', '0 0A7', '20 26z']
+        raw[8] = 'Moon River 2!'
+        self.store.save(raw)
+        self.window.close()
+        self.window = MainWindow(self.store)
+        expected = ANSWERS.copy()
+        expected[0] = 'red'
+        self.assertEqual(self.window.words, expected)
+        self.assertEqual(self.store.load(), expected)
+        page = self.window.mainPage
+        page.capitalCheck.setChecked(False)
+        page.numbersCheck.setChecked(False)
+        page.specialCheck.setChecked(False)
+        page.lengthSpin.setValue(64)
+        self.window.generatePassword()
+        self.assertTrue(page.copyButton.password.isalpha())
+        self.assertTrue(page.copyButton.password.islower())
+
     def test_three_digit_only_fields_and_number_bank(self):
         self.window.welcomePage.setupButton.click()
         sheet = self.window.questionsPage.sheet
@@ -128,15 +150,18 @@ class GuiTests(unittest.TestCase):
             field.selectAll()
             self.app.clipboard().setText('12.3')
             field.paste()
-            self.assertEqual(field.text(), '007')
+            self.assertEqual(field.text(), '123')
         for field, answer in zip(sheet.fields, ANSWERS):
             field.setText(answer)
         for index in NUMBER_FIELD_INDICES:
-            for invalid in ('-1', '+1', '1.2', '1 2', ' 12', '１２', ''):
-                sheet.fields[index].setText(invalid)
-                self.assertFalse(sheet.setupButton.isEnabled())
-                sheet.submit()
-                self.assertFalse(self.store.path.exists())
+            for raw, clean in (('-1', '1'), ('+1', '1'), ('1.2', '12'),
+                               ('1 2', '12'), (' 12', '12'), ('１２', ''), ('abc', '')):
+                sheet.fields[index].setText(raw)
+                self.assertEqual(sheet.fields[index].text(), clean)
+                if not clean:
+                    self.assertFalse(sheet.setupButton.isEnabled())
+                    sheet.submit()
+                    self.assertFalse(self.store.path.exists())
             sheet.fields[index].setText(ANSWERS[index])
         self.assertTrue(sheet.setupButton.isEnabled())
         sheet.setupButton.click()
@@ -144,6 +169,7 @@ class GuiTests(unittest.TestCase):
         with patch('pangolin.app.generate', return_value='testPassword007') as generate:
             self.window.mainPage.generateButton.click()
         self.assertEqual(generate.call_args.args[1], ('67', '007', '2026'))
+        self.assertFalse(any(word.isdigit() for word in generate.call_args.args[0]))
 
     def test_fast_start_and_repeated_presses_keep_spinning(self):
         self.complete_questions()

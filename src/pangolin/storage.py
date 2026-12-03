@@ -18,6 +18,9 @@ class WordBankStore:
     def _words(data):
         if not isinstance(data, list) or any(not isinstance(word, str) for word in data):
             raise ValueError('The saved word bank must contain a list of words.')
+        # Preserve question positions, even if normalization emptied an old answer.
+        if len(data) in (12, 14):
+            return [word.strip() for word in data]
         return [word.strip() for word in data if word.strip()]
 
     def load(self):

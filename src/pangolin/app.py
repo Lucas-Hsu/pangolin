@@ -10,6 +10,7 @@ from .mainpage import MainPage
 from .questions import QuestionsPage
 from .storage import WordBankStore
 from .welcome import WelcomePage
+from .answers import normalize_answers, word_bank_from_answers
 
 
 class ToolTipFilter(QObject):
@@ -31,6 +32,10 @@ class MainWindow(QMainWindow):
         )
         try:
             self.words = self.store.load()
+            cleaned = normalize_answers(self.words)
+            if cleaned != self.words:
+                self.store.save(cleaned)
+                self.words = cleaned
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, 'Cannot load saved data', str(exc))
             self.words = []
@@ -57,6 +62,7 @@ class MainWindow(QMainWindow):
         self.questionsPage.sheet.fields[0].setFocus()
 
     def saveAnswers(self, answers):
+        answers = normalize_answers(answers)
         try:
             self.store.save(answers)
         except (OSError, ValueError) as exc:
@@ -73,7 +79,7 @@ class MainWindow(QMainWindow):
         numbers = digit_bank_from_answers(self.words)
         try:
             password = generate(
-                self.words, numbers,
+                word_bank_from_answers(self.words), numbers,
                 minimumLength=self.mainPage.lengthSpin.value(),
                 needUppercase=self.mainPage.capitalCheck.isChecked(),
                 needDigits=self.mainPage.numbersCheck.isChecked(),

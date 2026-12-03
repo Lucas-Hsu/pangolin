@@ -1,5 +1,6 @@
 import itertools
 import unittest
+from unittest.mock import patch
 
 from pangolin.generator import DEFAULT_DIGITS, SYMBOLS, digit_bank_from_answers, generate
 
@@ -11,7 +12,23 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(digit_bank_from_answers(answers), ('67', '007', '2026'))
         legacy = answers[:4] + answers[6:]
         self.assertEqual(digit_bank_from_answers(legacy), ('67',))
-        self.assertEqual(digit_bank_from_answers(['violet']), DEFAULT_DIGITS)
+        self.assertEqual(digit_bank_from_answers(['violet']), ())
+
+    def test_dirty_inputs_cannot_bypass_any_option(self):
+        for upper, digits, symbols in itertools.product((False, True), repeat=3):
+            for _ in range(20):
+                password = generate([' ReD12! ', 'Blue-9', '007'], ['007', '42', '123'],
+                                    24, upper, digits, symbols)
+                self.assertEqual(any(c.isupper() for c in password), upper)
+                self.assertEqual(any(c.isdigit() for c in password), digits)
+                self.assertEqual(any(not c.isalnum() for c in password), symbols)
+                self.assertFalse(any(c.isspace() for c in password))
+
+    def test_both_whole_word_case_modes(self):
+        for mode, expected in ((0, 'Banana'), (1, 'BANANA')):
+            with patch('pangolin.generator.secrets.randbelow', side_effect=lambda n: min(mode, n - 1)):
+                self.assertEqual(generate(['BANANA19!'], minimumLength=6,
+                                          needDigits=False, needSymbols=False), expected)
 
     def test_requested_length_and_character_classes(self):
         for upper, digits, symbols in itertools.product((False, True), repeat=3):
@@ -45,7 +62,8 @@ class GeneratorTests(unittest.TestCase):
                                   needSymbols=False), "aaa")
 
     def test_uppercase_can_be_met_with_a_number_only_word_bank(self):
-        self.assertTrue(any(c.isupper() for c in generate(["123"])))
+        with self.assertRaises(ValueError):
+            generate(["123"])
 
     def test_invalid_number_banks(self):
         for bank in ([], [-1], ["abc"], [""]):

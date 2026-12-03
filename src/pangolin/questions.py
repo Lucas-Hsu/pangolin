@@ -1,12 +1,13 @@
 """The scrollable form, using the supplied question and answer shapes."""
-from PyQt6.QtCore import QRegularExpression, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QRegularExpressionValidator
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import (
     QLabel, QScrollArea, QScrollBar, QStyle, QStyleOptionSlider, QWidget,
 )
 
 from .art import ArtButton, ArtLineEdit, BACKGROUND, PURPLE, pixmap, rect, set_font_size
 from .feedback import install_feedback
+from .answers import normalize_number, normalize_word
 
 QUESTIONS = (
     'What is your favorite color?',
@@ -25,6 +26,23 @@ QUESTIONS = (
     'What is your favorite noun in the dictionary?',
 )
 NUMBER_FIELD_INDICES = (3, 4, 5)
+
+
+class AnswerInput(ArtLineEdit):
+    def __init__(self, parent, image, numeric=False):
+        super().__init__(parent, image)
+        self.normalize = normalize_number if numeric else normalize_word
+        self.textChanged.connect(self.cleanText)
+        if numeric:
+            self.setInputMethodHints(Qt.InputMethodHint.ImhDigitsOnly)
+
+    def cleanText(self):
+        text = self.text()
+        clean = self.normalize(text)
+        if text != clean:
+            position = len(self.normalize(text[:self.cursorPosition()]))
+            self.setText(clean)
+            self.setCursorPosition(position)
 
 
 class Header(QWidget):
@@ -80,12 +98,10 @@ class QuestionSheet(QWidget):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
             label.setStyleSheet(f'color:{PURPLE}; background:transparent;')
-            field = ArtLineEdit(self, f'answer_{len(self.fields) % 3}.png')
+            field = AnswerInput(self, f'answer_{len(self.fields) % 3}.png',
+                                numeric=len(self.fields) in NUMBER_FIELD_INDICES)
             field.setAccessibleName(question)
             field.setMaxLength(80)
-            if len(self.fields) in NUMBER_FIELD_INDICES:
-                field.setValidator(QRegularExpressionValidator(QRegularExpression('[0-9]*'), field))
-                field.setInputMethodHints(Qt.InputMethodHint.ImhDigitsOnly)
             field.setStyleSheet(f'QLineEdit {{color:{PURPLE}; background:transparent; border:0;'
                                'selection-background-color:#400080; selection-color:#e8d0ee;}')
             label.setBuddy(field)
